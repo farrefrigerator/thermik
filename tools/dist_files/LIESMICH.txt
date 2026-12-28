@@ -1,0 +1,139 @@
+THERMIK, Segelflug-Simulator
+============================
+
+Starten
+-------
+Windows:  Thermik.exe doppelklicken.
+Mac:      Thermik.app doppelklicken.
+
+Es muss nichts installiert werden. Den ganzen Ordner auf den anderen
+Rechner kopieren (USB-Stick, Netzlaufwerk) und starten. Einstellungen
+und Rekorde speichert jeder Rechner für sich.
+
+Ruckelt es? Im Menü unter Einstellungen die Grafikqualität auf
+"Niedrig" oder "Mittel" stellen und die Sichtweite verkleinern.
+Menü und Anzeigen zu groß oder zu klein? Einstellungen,
+"Menü und Anzeigen".
+Lieber die alte, weiche Grafik? Einstellungen, "Grafikstil".
+Leertaste halten: in den Himmel schauen (Wolken suchen).
+Pause liegt jetzt auf der Rücktaste.
+Taste R zeigt die Tastenbelegung, nach Themen geordnet. Zurücksetzen
+gibt es nur noch im Menü (Esc).
+Landen: kurz vor dem Boden S drücken, loslassen, bei Bedarf kurz
+nachziehen. Die Abfanghilfe und das Landen mit Maus oder Touchpad
+stehen in den Einstellungen.
+Taste 1: Der Pilot muss mal. Nochmal Taste 1 wirft die Tüte ab.
+Taste T trimmt aus: Das Flugzeug hält dann die gerade geflogene Fahrt.
+Unten rechts sitzt ein Streckenflugrechner (Vorbild LX90xx): Taste 2
+wechselt die Hauptseite, 3 und 4 blättern und wählen, 5 öffnet das Menü,
+6 und 7 zoomen, 8 schaltet normal, groß und nur Karte.
+Lufträume: Der Rechner warnt vor dem Einflug, zweimal Taste 5 fragt
+über Funk nach einer Freigabe. Abschalten in den Einstellungen.
+Funk: Taste 0 öffnet das Menü, die Ziffer sendet den Spruch.
+Karte (M): Klick setzt ein Ziel, Rechtsklick hängt Punkte an. Taste Z
+wählt den nächsten Flugplatz. Der Eigenstarter (18 m) startet mit
+"Eigenstart" ohne Schlepp, Taste Y schaltet seinen Motor ein und aus.
+Im Menü unter Modus gibt es Überflug am Platz und Tiefflugstrecken.
+Windows startet gar nicht (ältere Laptops, Onboard-Grafik)?
+Dann "Thermik (einfache Grafik).bat" nehmen.
+
+Spielstände: Im Menü "Spielstände" kann ein laufender Flug unter
+einem Namen gespeichert und später weitergeflogen werden. Im Flug
+speichert F5 schnell, F9 lädt diesen Stand. Das geht nicht im
+Mehrspieler, in der Flugschule und solange noch Starts am Boden
+laufen. Die Spielstände liegen bei den Einstellungen des Rechners,
+nicht im Spielordner.
+
+Übers Internet statt im selben Netz: mit Tailscale (kostenlos) geht
+das ohne Router-Einstellungen. Beide installieren Tailscale und sind
+im selben Tailnet, dann die Tailscale-Adresse des Hosts eingeben.
+
+
+Mehrspieler im Netzwerk (bis 8 Spieler)
+---------------------------------------
+Alle müssen im selben Netzwerk sein (gleiches WLAN oder LAN) und
+denselben Spielordner haben. Die Version steht in Version.txt; bei
+unterschiedlichen Ständen lehnt der Host den Beitritt ab.
+
+1. Einer wählt im Hauptmenü "Mehrspieler im Netzwerk (LAN)",
+   gibt seinen Namen ein und klickt "Spiel eröffnen".
+   Er legt Modus, Aufgabe, Wetter und die Zahl der KI-Flugzeuge fest.
+2. Die anderen öffnen ebenfalls "Mehrspieler im Netzwerk". Das Spiel
+   erscheint nach ein bis zwei Sekunden unter "Gefundene Spiele":
+   Doppelklick tritt bei. Taucht es nicht auf, die IP-Adresse
+   eingeben, die beim Host oben in der Lobby steht.
+3. Jeder wählt sein Flugzeug und den Wasserballast und hakt "Bereit" an.
+4. Der Host klickt "Starten", sobald alle bereit sind.
+
+Start: Der Host wählt F-Schlepp, Windenstart oder "in der Luft".
+Am Boden wird wie in echt nacheinander gestartet, die Segler stehen
+neben der Startstelle aufgereiht. Die Aufgabe beginnt erst mit dem
+Überfliegen der Startlinie.
+Taste O klinkt aus. Wer vor dem Abflug wieder am Platz landet, holt
+sich mit O einen neuen Start. Taste U fährt das Fahrwerk ein und aus.
+Nach dem Ziel muss am Zielflugplatz gelandet werden (Fahrwerk!).
+
+Doppelsitzer: Fliegt jemand den Doppelsitzer, können andere in der
+Lobby "Hinten im Doppelsitzer bei ..." wählen. Mit der Punkt-Taste
+übernimmt man die Steuerung bzw. gibt sie ab.
+
+Im Flug:
+  Eingabetaste   Nachricht an alle schreiben
+  I              Kamera auf den nächsten Mitspieler
+  Tab            Kamera auf andere Flugzeuge (zum Zuschauen nach einer Landung)
+  Esc            Menü. Der Flug läuft dabei weiter, es gibt keine Pause
+                 und keinen Zeitraffer.
+Der Host kann über Esc alle zurück in die Lobby holen, um eine neue
+Aufgabe zu fliegen. Neue Mitspieler können nur in der Lobby beitreten.
+
+
+Wenn sich die Rechner nicht finden
+----------------------------------
+Firewall: Beim ersten Start fragt Windows, ob Thermik auf das Netzwerk
+zugreifen darf. "Zulassen" klicken und "Private Netzwerke" anhaken.
+Wurde das verpasst: "Firewall freigeben (Windows).bat" doppelklicken
+(fragt nach Administratorrechten).
+Außerdem muss das WLAN in Windows als "Privates Netzwerk" eingestellt
+sein (Einstellungen, Netzwerk und Internet, WLAN, Eigenschaften).
+
+Mac: Beim ersten Mehrspielerstart fragt macOS, ob Thermik Geräte im
+lokalen Netzwerk finden darf. Erlauben. Nachträglich zu ändern unter
+Systemeinstellungen, Datenschutz und Sicherheit, Lokales Netzwerk.
+Die Mac-Firewall (falls eingeschaltet) fragt ebenfalls einmal.
+
+Gäste-WLAN oder Firmennetz: Dort sind die Geräte oft voneinander
+abgeschottet, dann klappt es nicht. Ein normales Heimnetz geht.
+
+Benutzte Ports: UDP 47010 (Spiel) und UDP 47011 (Spielsuche).
+
+
+Mac meldet "beschädigt" oder "kann nicht geöffnet werden"
+---------------------------------------------------------
+Das passiert, wenn der Ordner per AirDrop oder Download kam (beim
+Kopieren per USB-Stick nicht). Abhilfe: Rechtsklick auf Thermik.app,
+"Öffnen", oder "Mac - Thermik freigeben.command" doppelklicken.
+Klappt beides nicht: Systemeinstellungen, Datenschutz und Sicherheit,
+ganz unten "Dennoch öffnen".
+
+Windows meldet "Der Computer wurde durch Windows geschützt"
+------------------------------------------------------------
+Nur nach einem Download: "Weitere Informationen", dann
+"Trotzdem ausführen".
+
+
+Karte
+-----
+Nordrhein-Westfalen im Maßstab 1:1, dazu der ganze Teutoburger Wald
+(im Spiel über 1000 m hoch, damit dort Hangflug geht).
+Lufträume (c) DFS Deutsche Flugsicherung GmbH, CC BY 4.0
+(creativecommons.org/licenses/by/4.0), für das Spiel bearbeitet.
+Nicht für echte Flüge verwenden!
+Kartendaten (c) OpenStreetMap-Mitwirkende, Open Database License,
+www.openstreetmap.org/copyright. Höhen: Copernicus DEM GLO-30,
+(c) DLR e.V. 2010-2014 und (c) Airbus Defence and Space GmbH
+2014-2018, bereitgestellt durch die EU und die ESA.
+Wendepunkte: Platzmeisterschaft EDLY 2026, Worldwide Soaring
+Turnpoint Exchange (soaringweb.org). Nicht zur Navigation.
+
+Burgen, Dörfer, Seen und mehr: Karte mit M öffnen und mit dem
+Mausrad hineinzoomen. Im Aufgabeneditor gibt es ein Suchfeld.

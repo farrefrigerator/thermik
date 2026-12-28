@@ -1,0 +1,19 @@
+# Godot: Zwischenspeicher, wird beim ersten Öffnen neu angelegt
+.godot/
+# fertige Spiele und Sicherungen (Weitergabe als GitHub-Release, nicht im Repository)
+build/
+dist/
+# macOS, Editoren, Reste
+.DS_Store
+.vscode/
+.idea/
+*.tmp
+*.log
+*~
+# Python
+__pycache__/
+*.pyc
+# eigene Wegwerfskripte und Kartenrohdaten
+tools/_*
+*.osm.pbf
+*.geojsonl

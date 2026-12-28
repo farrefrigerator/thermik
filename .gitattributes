@@ -1,0 +1,18 @@
+# Textdateien überall mit Unix-Zeilenenden, sonst meldet Windows jede Datei als geändert
+* text=auto eol=lf
+*.gd text
+*.gdshader text
+*.tscn text
+*.tres text
+*.cfg text
+*.md text
+*.sh text
+*.bat text eol=crlf
+# Kartendaten: gepackt, kein Zeilenvergleich
+*.bin binary
+*.png binary
+*.webp binary
+*.ogg binary
+*.wav binary
+*.ico binary
+*.icns binary
