@@ -141,6 +141,10 @@ Nach dem Aufsetzen (`FlightModel.rollout`) entfällt das Anstellen, das beim Sta
 
 **Hangflugstrecke** (`Task.build_ridge_task`): Für Windrichtungen von 190° bis 325° wird die Luvflanke der Bergkette gesucht. Von einem steilen Startpunkt aus wird sie Schnitt für Schnitt (alle 500 m quer zum Wind) verfolgt, jeweils höchstens 450 m vom vorigen Punkt entfernt. So entsteht eine zusammenhängende Kante statt einzelner Hänge. Gewertet wird die Neigung der Flanke über 18 km; Lücken kosten, Kämme über 1450 m scheiden aus, und Stellen ohne flaches Vorland zum Außenlanden zählen nur halb. Die Aufgabe übernimmt die beste Windrichtung.
 
+**Tagesverlauf** (`Weather._vary_course`): Etwa jeden dritten bis vierten ruhigen Tag zieht nachmittags hohe Bewölkung auf und dämpft die Einstrahlung. Labile Tage beendet manchmal eine Kaltfront, die Lage „Kaltfront“ immer. Die Front ist eine Linie, die mit 8 m/s (29 km/h) nach Südosten zieht. Davor dämpft ihr Schirm die Thermik, direkt dahinter bleiben rund 8 % übrig, ab etwa 18 km dahinter setzt sie in der Kaltluft wieder ein. Der Wind dreht hinter ihr um 55 Grad nach rechts und wird 30 % stärker. **Vereinfacht:** Temperatur und Basis springen an der Front nicht.
+
+**Mücken und Nässe** (`WingSoil`, `FlightModel.soil`): Beides wirkt als Mehrwiderstand auf den Profilwiderstand (bis 42 % durch Mücken, 55 % durch Wasser) und als Verlust an Höchstauftrieb (5 und 20 %), jeweils mal dem Laminaranteil des Profils. Die Ka 8 und die ASK 13 merken davon wenig. Bei Überflügen und in der Flugschule ist es abgeschaltet.
+
 **Sonstiges:** großräumiges leichtes Sinken zwischen den Bärten, leichte Turbulenz (3D-Rauschen), in Bärten stärker.
 
 ## 10. KI-Piloten
@@ -153,8 +157,21 @@ Alle KI-Flugzeuge benutzen **dasselbe Flugmodell und dieselbe Luft** wie der Spi
 * **Hangflug:** Auf der Hangflugstrecke folgt die KI der Kante mit Vorhaltewinkel gegen den Querwind. Ist sie hoch über dem Hang, rückt sie näher an die Flanke, ist sie tief, hält sie mehr Abstand nach Luv. Sie fliegt nach Steigen ohne Thermik-MacCready und kreist am Hang nur oberhalb von 550 m. Den Geländeabstand prüft sie entlang des Wegs über Grund, umgekehrt wird immer in den Wind. Unter 250 m ohne Steigen landet sie im Vorland. Vor dem Abflug fliegt sie auf der Kante hin und her.
 * **Rennen:** Abflug unter der Höchsthöhe, Ziel über eine Anflugstrecke, die die Startlinie in Flugrichtung kreuzt. In der Gebietsaufgabe plant die KI je Gebiet die Tiefe so, dass sie knapp nach der Mindestzeit ankommt. Wasserballast an kräftigen Tagen, Ablassen bei schwacher Thermik oder in Bodennähe. Wolkenstraßen und Konvergenzlinien in Zielrichtung werden genutzt, Schauer umflogen. In der Welle hält sie gegen den Wind vor und pendelt im Steigband. Außenlandefelder wählt sie nach Bewuchs, Gefälle und Umgebung.
 * **Gelände beim Kreisen:** Ragt Gelände in den Kreis (Ring um gut den doppelten Kurvenradius), beginnt die KI keinen Kreis bzw. bricht ihn ab.
+* **Lufträume** (`AirspaceGuide`): Die KI führt ihren Zielpunkt um gesperrte Lufträume herum oder bleibt unter deren Untergrenze und setzt überschüssige Höhe in Fahrt um. Am Hang und in der Welle beachtet sie das nicht. Gerät sie sehr tief, geht eine sichere Landung vor. Der Spieler bekommt im Rennen je Einflug ohne Freigabe fünf Minuten Strafzeit.
 * **Vereinfachung:** Zusätzlich "erfühlt" die KI die Kernlage mit einer vom Können abhängigen Ungenauigkeit (Anfänger bis etwa 40 m Fehler, Profis wenige Meter). Das ersetzt die Erfahrung eines echten Piloten, der nicht nur das Variometer, sondern auch Böen, Flügelanheben und Geräusche nutzt. Die Physik bleibt dabei unverändert.
 * **Charaktere:** Konservativ (niedriger MC, große Sicherheitshöhe, steigt bis zur Basis), Thermikprofi (genaues Zentrieren, passt MC an die erflogenen Steigwerte an), Wettbewerbspilot (hoher MC, schnell, verlässt schwache Bärte früh, startet früh), Anfänger (verrauschte Wahrnehmung, falsche Wolkenwahl, vergisst Klappen, ungleichmäßige Fahrt).
+
+## 10a. Flugauswertung
+
+`FlightReview` rechnet aus der eigenen Aufzeichnung (ein Wert je Sekunde), wo Zeit verloren ging:
+
+* **Energiehöhe** statt Höhe: Sie wird aus dem energiekompensierten Variometer aufsummiert. Hochziehen beim Einkreisen zählt deshalb nicht als Steigen.
+* **Bärte:** Zeit bis zum Zentrieren, schwache Bärte und zu langes Bleiben, gemessen am mittleren Steigen des Tages.
+* **Vorflug:** Vergleich mit der MacCready-Fahrt, mit einer Polare je geflogener Masse (Wasserballast).
+* **Umweg:** Mehrstrecke in Flugzeit, dazu die Zeit, um die dabei verlorene Höhe wieder zu erkurbeln.
+* **Nicht gewertet:** Start, Motorlauf, Bremsklappen und die letzten 300 m Höhe vor dem Aufsetzen.
+
+Die Sekunden sind Schätzwerte: Sie sagen, welcher Fehler am teuersten war, nicht genau, wie schnell der Flug hätte sein können.
 
 ## 11. Automatische Tests
 

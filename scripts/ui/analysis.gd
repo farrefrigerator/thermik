@@ -28,7 +28,7 @@ func show_flight(gliders: Array, player: Glider) -> void:
 	_baro.gliders = gliders
 	_baro.player = player
 	_baro.queue_redraw()
-	var t := "%-26s %7s %7s %6s %7s %6s %7s %5s\n" % ["Pilot", "Zeit", "Strecke", "Kreis", "Steigen", "Gleitz", "Vorflug", "Bärte"]
+	var t := "%-26s %7s %8s %6s %9s %6s %9s %5s\n" % ["Pilot", "Zeit", "Strecke", "Kreis", "Steigen", "Gleitz", "Vorflug", "Bärte"]
 	var rows: Array = []
 	for g in gliders:
 		rows.append([g, (g as Glider).recorder.stats()])
@@ -37,7 +37,7 @@ func show_flight(gliders: Array, player: Glider) -> void:
 		var g: Glider = r[0]
 		var s: Dictionary = r[1]
 		t += "%-26s %7s %5.1f km %4d %% %+5.1f m/s %6s %4d km/h %5d\n" % [
-			(g.pilot_name + (" (du)" if g == player else "")).substr(0, 26),
+			(g.pilot_name + (" (du)" if g == player and g.pilot_name != "Du" else "")).substr(0, 26),
 			RaceManager.fmt_time(float(s.time)).substr(0, 7),
 			float(s.distance) / 1000.0,
 			roundi(float(s.circ_frac) * 100.0),
@@ -59,9 +59,9 @@ func _show_lessons(player: Glider) -> void:
 	for c in _lessons.get_children():
 		c.queue_free()
 	_baro.marks = []
-	if track == null or player == null or track.size() < 200:
+	if track == null or player == null:
 		return
-	var r := FlightReview.analyse(FlightReview.samples_of(track), Polar.new(player.flight.params))
+	var r := FlightReview.analyse(FlightReview.samples_of(track), FlightReview.polars_of(track, player.flight.params))
 	var head := Label.new()
 	head.add_theme_font_size_override("font_size", 18)
 	if (r.items as Array).is_empty():
@@ -133,11 +133,18 @@ class Barogram:
 			_curve(g, to, Color((g as Glider).accent, 0.35), 1.0)
 		if player:
 			_curve(player, to, Color(1.0, 0.35, 0.2), 2.0)
+		var seen: Array[float] = []
 		for q in marks:
 			var x: float = (to.call(maxf(float(q[0]), 0.0), h_min) as Vector2).x
 			draw_line(Vector2(x, m.y), Vector2(x, m.y + hh), Color(1.0, 0.85, 0.3, 0.5))
-			draw_circle(Vector2(x, m.y + 8), 8.0, Color(1.0, 0.85, 0.3))
-			draw_string(f, Vector2(x - 4, m.y + 12), str(q[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.BLACK)
+			var row := 0                  # nahe Marken untereinander statt übereinander
+			for o in seen:
+				if absf(o - x) < 17.0:
+					row += 1
+			seen.append(x)
+			var my := m.y + 8 + row * 18
+			draw_circle(Vector2(x, my), 8.0, Color(1.0, 0.85, 0.3))
+			draw_string(f, Vector2(x - 4, my + 4), str(q[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.BLACK)
 		draw_string(f, Vector2(m.x + 6, 12), "Barogramm: Höhe über der Zeit (rot = du, Kreisflug dicker)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.85, 0.85, 0.85))
 
 	func _curve(g: Glider, to: Callable, col: Color, width: float) -> void:

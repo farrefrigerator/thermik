@@ -30,7 +30,7 @@ cp tools/dist_files/LIESMICH.txt "$OUT/"
 cp version.txt "$OUT/Version.txt"
 for f in tools/dist_files/*.bat; do
 	# Windows erwartet CRLF-Zeilenenden
-	sed 's/$/\r/' "$f" > "$OUT/$(basename "$f")"
+	perl -pe 's/\r?\n/\r\n/' "$f" > "$OUT/$(basename "$f")"
 done
 cp tools/dist_files/*.command "$OUT/"
 chmod +x "$OUT"/*.command

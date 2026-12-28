@@ -257,21 +257,29 @@ func _build_main() -> void:
 		_time.add_item("%02d:%02d Uhr" % [int(t), int(fmod(t, 1.0) * 60)])
 	_time.select(1)
 	_row(vb, "Startzeit", _time)
+	# Beschreibung und Bestenlisten werden je nach Strecke lang: eigener Bildlauf statt Überlauf
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(510, 165)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(sc)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(info)
 	_desc = Label.new()
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.modulate = Color(0.8, 0.85, 0.9)
-	_desc.custom_minimum_size = Vector2(500, 60)
-	vb.add_child(_desc)
+	_desc.custom_minimum_size = Vector2(480, 0)
+	info.add_child(_desc)
 	_records = Label.new()
 	_records.modulate = Color(1.0, 0.9, 0.6)
 	_records.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vb.add_child(_records)
+	info.add_child(_records)
 	var rs := Button.new()
 	rs.text = "Gesamtwertung zurücksetzen"
 	rs.pressed.connect(func() -> void:
 		Records.reset_series()
 		_update_desc())
-	vb.add_child(rs)
+	info.add_child(rs)
 	vb = right
 	_resume_btn = Button.new()
 	_resume_btn.text = "Weiterfliegen"
@@ -337,6 +345,8 @@ func _build_main() -> void:
 	for i in _weather.item_count:
 		if _weather.get_item_metadata(i) == Settings.get_opt("weather", "normal"):
 			_weather.select(i)
+			if str(_weather.get_item_metadata(i)) == "front":
+				_time.select(START_TIMES.find(13.0))
 	for i in _glider.item_count:
 		if _glider.get_item_metadata(i) == Settings.get_opt("glider", "racer15"):
 			_glider.select(i)
@@ -425,7 +435,7 @@ func _update_desc() -> void:
 		if rt != "":
 			s += "\nBestenliste:\n" + rt.get_slice("\n", 0) + ("\n" + "\n".join(rt.split("\n").slice(1, 5)) if rt.contains("\n") else "")
 	else:
-		s += "\nFreier Flug ab dem Heimatflugplatz, Startart siehe unten."
+		s += "\nFreier Flug ab dem Heimatflugplatz, Startart siehe oben."
 		if _weather and str(_weather.get_item_metadata(_weather.selected)) == "front":
 			s += " Die Kaltfront kommt zwischen 14:30 und 16:30 Uhr am Platz an: davor beste Thermik, dann Schauer und Böen."
 	if _mode.selected == 2:

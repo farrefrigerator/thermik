@@ -209,7 +209,11 @@ func update(dt: float) -> void:
 	_t += dt
 	var cam: Vector3 = main.camera.cam.global_position
 	if crew:
-		_drive_crew(dt)
+		var pp: Vector3 = main.player.flight.position
+		if Vector2(pp.x, pp.z).distance_to(_path[1]) > 250.0:
+			send_home()              # zurückgesetzt oder mit Motor weggeflogen
+		else:
+			_drive_crew(dt)
 	var near := cam.distance_to(home) < REACH + 900.0
 	if not near or people.is_empty():
 		return
@@ -324,11 +328,11 @@ func approach(p: Vector2) -> PackedVector2Array:
 ## Funkruf nach der Außenlandung: Auto mit Anhänger fährt los
 func call_crew() -> String:
 	if not Settings.get_opt("field_life", true):
-		return "Verstanden, wir fahren los"
+		return "Verstanden, das dauert. Setz dich im Menü zurück an den Platz"
 	if crew_state == "unterwegs":
 		return "Wir sind schon unterwegs"
 	if crew_state == "da":
-		return "Wir stehen doch schon neben dir"
+		return "Wir stehen neben dir und bauen in Ruhe ab"
 	var f: FlightModel = main.player.flight
 	var p := Vector2(f.position.x, f.position.z)
 	_path = approach(p)

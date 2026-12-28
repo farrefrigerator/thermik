@@ -9,6 +9,7 @@ const MAX_SAMPLES := 90000
 
 var data := PackedFloat32Array()
 var interval := 0.25
+var masses: Array = []           ## [[Zeit, Flugmasse kg]], neuer Eintrag nach je 15 kg Änderung (Wasser)
 var _next := -INF
 
 
@@ -18,6 +19,7 @@ func _init(iv := 0.25) -> void:
 
 func clear() -> void:
 	data.clear()
+	masses.clear()
 	_next = -INF
 
 
@@ -38,6 +40,8 @@ func add(t: float, g: Glider) -> void:
 		return
 	_next = t + interval - 0.004
 	var f := g.flight
+	if masses.is_empty() or absf(float(masses[-1][1]) - f.params.mass) > 15.0:
+		masses.append([t, f.params.mass])
 	var q := f.basis.get_rotation_quaternion()
 	data.append_array(PackedFloat32Array([t, f.position.x, f.position.y, f.position.z, q.x, q.y, q.z, q.w,
 		f.velocity.x, f.velocity.y, f.velocity.z]))
@@ -119,7 +123,7 @@ func cut(from: float, to: float, iv: float) -> FlightTrack:
 
 func pack() -> Dictionary:
 	var raw := data.to_byte_array()
-	return {"n": raw.size(), "iv": interval, "z": raw.compress(FileAccess.COMPRESSION_ZSTD) if raw.size() > 0 else PackedByteArray()}
+	return {"m": masses, "n": raw.size(), "iv": interval, "z": raw.compress(FileAccess.COMPRESSION_ZSTD) if raw.size() > 0 else PackedByteArray()}
 
 
 static func unpack(d: Dictionary) -> FlightTrack:
@@ -129,5 +133,6 @@ static func unpack(d: Dictionary) -> FlightTrack:
 		var raw := (d.z as PackedByteArray).decompress(n, FileAccess.COMPRESSION_ZSTD)
 		if raw.size() == n:
 			t.data = raw.to_float32_array()
+			t.masses = d.get("m", [])
 			t._next = t.t1() + t.interval
 	return t

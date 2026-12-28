@@ -34,10 +34,17 @@ func setup(m: Node) -> void:
 	_rng.randomize()
 
 
+## Gesprochenes sofort abbrechen (neuer Flug, Wiederholung)
+func hush() -> void:
+	if DisplayServer.get_name() != "headless" and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		DisplayServer.tts_stop()
+
+
 func reset() -> void:
 	log.clear()
 	_queue.clear()
 	_asked.clear()
+	hush()
 	_readback = {}
 	_denied = {}
 	_entered = {}
@@ -87,7 +94,7 @@ func say(who: String, text: String, own := false) -> void:
 	queue_redraw()
 	if clicks.is_valid():
 		clicks.call()
-	if Settings.get_opt("radio_voice", true) and not Settings.frozen and DisplayServer.get_name() != "headless":
+	if Settings.get_opt("radio_voice", true) and main._warp <= 1 and not Settings.frozen and DisplayServer.get_name() != "headless":
 		var v := DisplayServer.tts_get_voices_for_language("de")
 		if not v.is_empty():
 			var h := absi(hash(who))
@@ -159,6 +166,9 @@ func runway(af: Dictionary) -> String:
 	if d.dot(main.weather.wind_at(Vector2(af.pos.x, af.pos.z), float(af.pos.y) + 100.0)) > 0.0:
 		deg += 180.0
 	var n := roundi(fposmod(deg, 360.0) / 10.0)
+	if RUNWAYS.has(af.get("icao", "")):       # amtliche Nummer (missweisend, oft gerundet)
+		var low: int = RUNWAYS[af.icao]
+		n = low if absf(wrapf(deg - low * 10.0, -180.0, 180.0)) < 90.0 else low + 18
 	return "%02d" % (36 if n == 0 else n)
 
 
@@ -167,7 +177,8 @@ func station(af: Dictionary) -> String:
 	var tower: bool = af.get("big", false)
 	for a in main.terrain.airspace.column(Vector2(af.pos.x, af.pos.z)):
 		tower = tower or a.cls == "CTR"
-	return "%s %s" % [str(af.name).get_slice("-", 0).get_slice("/", 0), "Turm" if tower else "Info"]
+	var full := str(af.name).replace(" Airport", "").replace("NATO E-3A Airbase ", "").replace("Düsseldorf Mönch", "Mönch")
+	return "%s %s" % [full.get_slice("-", 0).get_slice("/", 0), "Turm" if tower else "Info"]
 
 
 ## Wo in der Platzrunde? "" = zu weit weg
@@ -184,6 +195,10 @@ func pattern_leg(f: FlightModel, af: Dictionary) -> String:
 	if absf(off) > 145.0:
 		return "Gegenanflug"
 	return "Queranflug" if rel.dot(d) < 0.0 else "Position"
+
+
+## Plätze, deren Bahnnummer von der gemessenen Richtung auf der Karte abweicht (OurAirports, gemeinfrei)
+const RUNWAYS := {"EDXA": 7, "EDLB": 7, "EDKO": 7, "EDLE": 6, "EDLT": 10, "EDWN": 5, "ETNN": 6, "EDLP": 5, "EDVY": 5, "EDXE": 10, "EDLD": 8, "EDKN": 10}
 
 
 func _where(f: FlightModel, af: Dictionary) -> String:
@@ -214,6 +229,12 @@ func options() -> Array:
 					_after(3.0, func() -> void:
 						main.extras.life.send_home()
 						main._reset_player())])
+			elif main.extras.life.crew_state == "da":
+				out.append(["Abbauen und einladen, danke fürs Kommen", func() -> void:
+					_me("Alles klar, wir bauen ab")
+					_after(3.0, func() -> void:
+						main.extras.life.send_home()
+						main.hud.message("Eingeladen. Weiter geht es im Menü (Esc)", 6.0))])
 			else:
 				out.append(["Rückholer rufen: Außenlandung melden", _call_retrieve])
 		return out
@@ -307,6 +328,9 @@ func _controller(a: Dictionary) -> String:
 
 
 func _request(a: Dictionary) -> void:
+	if not main.extras.flying():
+		main.hud.message("Funken kann nur, wer vorn sitzt und steuert", 4.0)
+		return
 	if _t < float(_asked.get(a.id, -1.0)):
 		return                    # Antwort steht noch aus
 	_asked[a.id] = _t + 8.0
@@ -351,13 +375,15 @@ func _call_back(a: Dictionary, who: String) -> void:
 func _grant(a: Dictionary, who: String) -> void:
 	main.terrain.airspace.released[a.id] = true
 	_denied.erase(a.id)
-	_readback = {"id": a.id, "name": Airspace.title(a), "until": _t + 25.0, "asked": false, "who": who}
+	_readback = {"id": a.id, "name": Airspace.title(a), "until": _t + 25.0, "asked": false, "who": who, "limits": main.terrain.airspace.limits(a)}
 	say(who, "%s, Durchflug %s genehmigt, %s, melden Sie Verlassen" % [call_sign, Airspace.title(a), main.terrain.airspace.limits(a)])
 	main.hud.message("Freigabe erhalten: zurücklesen mit Taste %s, dann 1" % Settings.key_for("radio"), 5.0)
 
 
 func _read_back() -> void:
-	_me("Durchflug %s genehmigt, melde Verlassen, %s" % [_readback.name, call_sign])
+	if _readback.is_empty():
+		return                    # Frist inzwischen abgelaufen
+	_me("Durchflug %s genehmigt, %s, melde Verlassen, %s" % [_readback.name, _readback.limits, call_sign])
 	var who: String = _readback.who
 	_readback = {}
 	_after(2.5, func() -> void: say(who, "%s, Rücklesung korrekt" % call_sign))
@@ -408,7 +434,7 @@ func weather_text() -> String:
 	t += "Wind in 1000 m aus %d Grad mit %d km/h" % [roundi(fposmod(rad_to_deg(atan2(-wind.x, wind.y)), 360.0) / 10.0) * 10, roundi(wind.length() * 3.6)]
 	var fd := w.front_offset(p)
 	if fd < INF:
-		t += (", Kaltfront %d km nordwestlich von Ihnen, zieht mit %d km/h heran" % [roundi(fd / 1000.0), roundi(Weather.FRONT_SPEED * 3.6 * w.time_scale)]) if fd > 0.0 else ", die Kaltfront ist bei Ihnen durch"
+		t += (", Kaltfront %d km nordwestlich von Ihnen, zieht mit %d km/h heran" % [roundi(fd / 1000.0), roundi(Weather.FRONT_SPEED * 3.6)]) if fd > 0.0 else ", die Kaltfront ist bei Ihnen durch"
 	elif w.shield_t >= 0.0 and w.time_of_day < w.shield_t + w.shield_len:
 		t += ", von Westen zieht ab etwa %s Uhr hohe Bewölkung auf" % Weather.clock(w.shield_t)
 	var near := INF

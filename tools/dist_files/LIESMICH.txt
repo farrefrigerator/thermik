@@ -29,10 +29,16 @@ wechselt die Hauptseite, 3 und 4 blättern und wählen, 5 öffnet das Menü,
 6 und 7 zoomen, 8 schaltet normal, groß und nur Karte.
 Lufträume: Der Rechner warnt vor dem Einflug, zweimal Taste 5 fragt
 über Funk nach einer Freigabe. Abschalten in den Einstellungen.
+Nach der Landung oder mit Esc: Flugauswertung (wo ging Zeit verloren?)
+und "Flug nochmal ansehen". Auf Tiefflug- und Rennstrecken fliegt die
+eigene Bestzeit als Geist mit. Im Menü unter Modus gibt es außerdem die
+Hangflug-Wertung über 15 oder 60 Minuten.
 Funk: Taste 0 öffnet das Menü, die Ziffer sendet den Spruch.
 Karte (M): Klick setzt ein Ziel, Rechtsklick hängt Punkte an. Taste Z
 wählt den nächsten Flugplatz. Der Eigenstarter (18 m) startet mit
 "Eigenstart" ohne Schlepp, Taste Y schaltet seinen Motor ein und aus.
+Neue Flugzeuge: Ka 8, ASK 13 (Doppelsitzer) und ein 25-m-Flugzeug
+der offenen Klasse.
 Im Menü unter Modus gibt es Überflug am Platz und Tiefflugstrecken.
 Windows startet gar nicht (ältere Laptops, Onboard-Grafik)?
 Dann "Thermik (einfache Grafik).bat" nehmen.

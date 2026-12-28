@@ -2544,6 +2544,8 @@ func _auto_test() -> void:
 		img.save_png(path)
 		print("Bild gespeichert: ", ProjectSettings.globalize_path(path))
 	if args.has("--analysis"):
+		if args.has("--demo"):
+			PlayChecks.demo_flight(self)
 		get_tree().paused = true
 		menu.show_menu(true)
 		menu._open_analysis()

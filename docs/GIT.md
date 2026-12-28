@@ -34,5 +34,5 @@ godot --headless --path . --import     # einmalig, legt .godot an
 ## Danach im Alltag
 
 * Vor einer größeren Änderung: `git switch -c name-der-aenderung`, danach `tests/run_all.sh` und `tests/play.sh`.
-* Fertiges Spiel: `tools/build_all.sh`, dann `gh release create v1.0 dist/Thermik.zip`.
+* Fertiges Spiel: `tools/build_all.sh --zip`, dann `gh release create v1.0 dist/Thermik.zip`.
 * Die Commit-Adresse ist nur für dieses Projekt auf die GitHub-Noreply-Adresse gestellt, damit keine E-Mail-Adresse veröffentlicht wird. Auf einem neuen Rechner bitte ebenso einstellen (`git config user.email`).

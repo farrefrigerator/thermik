@@ -216,6 +216,7 @@ func start(at := -1.0) -> bool:
 		_puppets[g.net_id] = p
 	var own: FlightTrack = tracks[main.player.net_id]
 	t = at if at >= 0.0 else own.t0()
+	main.extras.radio.hush()
 	_slider.min_value = own.t0()
 	_slider.max_value = own.t1()
 	main.camera.mode = CameraRig.Mode.CHASE

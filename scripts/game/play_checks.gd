@@ -75,6 +75,15 @@ static func extras(m: Node, ok: Callable, key: Callable, free: Dictionary) -> vo
 	m._resume()
 	await wait.call(0.3)
 	ok.call(m.playing and not tree.paused and m.cockpit.visible, "danach geht der Flug im Cockpit weiter")
+	# Spielstand: Aufzeichnung, Funkfreigaben und Geistuhr kommen mit
+	var len0: int = m.extras._own_track().size()
+	var slot: String = m.save_game("", "Testspeicher")
+	m.start_game(free)
+	ok.call(m.extras._own_track() == null or m.extras._own_track().size() < len0, "neuer Flug beginnt mit leerer Aufzeichnung")
+	ok.call(slot != "" and m.load_game(slot) and m.extras._own_track().size() >= len0 and not m.extras._own_track().masses.is_empty(), "Spielstand bringt die Aufzeichnung zurück (%d Punkte)" % len0)
+	if slot != "":
+		SaveGame.remove(slot)
+	await wait.call(0.3)
 	# Auswertung
 	m.menu.show_menu(true)
 	m.menu._open_analysis()
@@ -111,6 +120,12 @@ static func field(m: Node, ok: Callable, free: Dictionary) -> void:
 			(o[1] as Callable).call()
 	await wait.call(5.0)
 	Engine.time_scale = 1.0
+	m.player.flight.place_on_ground(Vector3(-50000, 0, -30000), 1.5)
+	radio._call_retrieve()
+	m.extras.life.call_crew()
+	m._reset_player()
+	await wait.call(0.5)
+	ok.call(m.extras.life.crew_state == "", "Zurücksetzen schickt den Rückholer heim")
 	ok.call(m.extras.life.crew == null and not m.player.flight.on_ground, "und dann geht es von vorn los")
 	# Leben am Platz beim Windenstart
 	var wcfg := free.duplicate()
@@ -151,7 +166,10 @@ static func ghost(m: Node, ok: Callable, free: Dictionary) -> void:
 	var cfg := free.duplicate()
 	cfg.sport = "kamm"
 	for run in 2:
-		m.start_game(cfg)
+		if run == 0:
+			m.start_game(cfg)
+		else:
+			m._reset_player()             # Zurück an den Start, ohne neuen Flug
 		await tree.create_timer(0.4).timeout
 		for g in m.gate_run.gates:
 			var d: Vector2 = g.n
@@ -161,9 +179,36 @@ static func ghost(m: Node, ok: Callable, free: Dictionary) -> void:
 			if run == 1 and m.gate_run.next == 2:
 				ok.call(m.extras.ghost.body != null and m.extras.ghost.body.visible, "Geist fliegt mit")
 				ok.call(m.gate_run.note != "", "Vergleich am Tor: " + m.gate_run.note)
+		ok.call(m.extras.ghost.body == null or not m.extras.ghost.body.visible, "Geist verschwindet nach dem Ziel")
 		ok.call(m.gate_run.done, "Lauf %d im Ziel" % (run + 1))
 	var f := GhostRun.file_of("kamm_motor18")
 	ok.call(FileAccess.file_exists(f), "Geist gespeichert")
 	for q in DirAccess.get_files_at(GhostRun.dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GhostRun.dir + "/" + q))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GhostRun.dir))
+
+
+## Künstlicher Flug mit Fehlern für das Bild der Auswertung (--autotest --analysis --demo)
+static func demo_flight(m: Node) -> void:
+	var tr: FlightTrack = m.extras._own_track()
+	var g: Glider = m.player
+	var f := g.flight
+	var pos := f.position
+	var t := m.extras.replay.clock as float
+	var hdg := 0.0
+	for q in [["g", 300, 0.0, 26.0], ["k", 70, 0.6, 26.0], ["k", 330, 2.3, 26.0], ["k", 110, 0.4, 26.0], ["g", 420, 40.0, 27.0], ["g", 260, -40.0, 27.0],
+			["k", 420, 1.4, 26.0], ["g", 500, 10.0, 60.0], ["k", 120, 0.1, 26.0], ["g", 200, 10.0, 40.0], ["k", 300, 2.6, 26.0]]:
+		for i in int(q[1]):
+			t += 1.0
+			hdg = hdg + 15.0 if q[0] == "k" else float(q[2])
+			var up: float = q[2] if q[0] == "k" else -m.hud.polar.best_sink_at(q[3])
+			var d := Vector3(sin(deg_to_rad(hdg)), 0, -cos(deg_to_rad(hdg)))
+			pos += d * float(q[3]) + Vector3.UP * up
+			f.position = pos
+			f.velocity = d * float(q[3]) + Vector3.UP * up
+			f.ias = q[3]
+			f.te_vario = up
+			f.agl = 800.0
+			f.on_ground = false
+			tr.add(t, g)
+			g.recorder.update(1.0, f, q[0] == "k")

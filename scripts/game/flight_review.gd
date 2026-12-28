@@ -7,7 +7,7 @@ extends RefCounted
 const STEP := 1.0                 ## s Abtastung
 const MIN_CLIMB := 45.0           ## s, kürzeres Kreisen ist nur ein Versuch
 
-## samples: [[Zeit, Ort, Geschwindigkeit über Grund, Fahrt (IAS), Variometer, Zustand]] in STEP-Abständen
+## samples: [[Zeit, Ort, Geschwindigkeit über Grund, Fahrt (IAS), Variometer, Zustand, Bremsklappen]] in STEP-Abständen
 static func samples_of(tr: FlightTrack) -> Array:
 	var out: Array = []
 	var next := -INF
@@ -18,16 +18,54 @@ static func samples_of(tr: FlightTrack) -> Array:
 			continue
 		next = t + STEP - 0.01
 		out.append([t, Vector3(tr.data[o + 1], tr.data[o + 2], tr.data[o + 3]), Vector3(tr.data[o + 8], tr.data[o + 9], tr.data[o + 10]),
-			tr.data[o + 11], tr.data[o + 12], int(tr.data[o + 19])])
+			tr.data[o + 11], tr.data[o + 12], int(tr.data[o + 19]), tr.data[o + 13]])
 	return out
 
 
+## Polaren zur jeweils geflogenen Masse: [[ab Zeit, Polar]]
+static func polars_of(tr: FlightTrack, params: GliderParams) -> Array:
+	var now := params.mass
+	var out: Array = []
+	for m in tr.masses:
+		params.mass = float(m[1])
+		out.append([float(m[0]), Polar.new(params)])
+	params.mass = now
+	return out if not out.is_empty() else [[-INF, Polar.new(params)]]
+
+
+## Energiehöhe statt Höhe: Fahrt in Höhe umsetzen (Hochziehen in den Bart) ist kein Steigen
+static func _energy(raw: Array) -> Array:
+	var out: Array = []
+	var h := 0.0
+	for i in raw.size():
+		var q: Array = raw[i].duplicate()
+		var p: Vector3 = q[1]
+		h = p.y if i == 0 else h + float(q[4]) * clampf(float(q[0]) - float(raw[i - 1][0]), 0.0, 3.0)
+		q[1] = Vector3(p.x, h, p.z)
+		out.append(q)
+	return out
+
+
+## Anflug: die letzten 300 m vor jedem Aufsetzen gehören nicht zum Streckenflug
+static func _mark_landings(raw: Array, phase: PackedByteArray) -> void:
+	for i in range(1, raw.size()):
+		if int(raw[i][5]) & 2 and not (int(raw[i - 1][5]) & 2):
+			var top := float(raw[i][1].y) + 300.0
+			var k := i
+			while k >= 0 and float(raw[k][1].y) < top and i - k < 600:
+				phase[k] = 0
+				k -= 1
+
+
 ## Liefert {items: [{kind, lost, t, title, tip}], climbs, cruise_t, circle_t, lost}
-static func analyse(s: Array, polar: Polar, goal_line := PackedVector2Array()) -> Dictionary:
+## polars: eine Polare oder eine Liste aus polars_of
+static func analyse(raw: Array, polars: Variant) -> Dictionary:
+	var pl: Array = polars if polars is Array else [[-INF, polars]]
+	var s := _energy(raw)
 	var phase := PackedByteArray()        # 0 = zählt nicht (Boden, Motor, Seil), 1 = Vorflug, 2 = Kreisen
 	phase.resize(s.size())
 	for i in s.size():
-		if int(s[i][5]) & (1 | 2 | 4 | 48 | 64 | 128):
+		if int(s[i][5]) & (1 | 2 | 4 | 48 | 64 | 128) or (s[i].size() > 6 and float(s[i][6]) > 0.03):
 			continue
 		var a := maxi(i - 4, 0)
 		var b := mini(i + 4, s.size() - 1)
@@ -35,6 +73,7 @@ static func analyse(s: Array, polar: Polar, goal_line := PackedVector2Array()) -
 		for k in range(a, b):
 			turn += _turn(s[k][2], s[k + 1][2])
 		phase[i] = 2 if absf(turn) / maxf(float(s[b][0]) - float(s[a][0]), 1.0) > 6.0 else 1
+	_mark_landings(raw, phase)
 	var climbs := _climbs(s, phase)
 	var items: Array = []
 	# mittleres Steigen des Tages: Maß für "schwach" und für die Sollfahrt
@@ -46,8 +85,8 @@ static func analyse(s: Array, polar: Polar, goal_line := PackedVector2Array()) -
 	var day := gain / tt if tt > 0.0 else 0.0
 	for c in climbs:
 		_judge_climb(s, c, day, items)
-	var cruise := _judge_cruise(s, phase, climbs, day, polar, items)
-	_judge_path(s, phase, climbs, cruise, items, goal_line)
+	var cruise := _judge_cruise(s, phase, climbs, day, pl, items)
+	_judge_path(s, phase, climbs, cruise, day, items)
 	items = items.filter(func(q: Dictionary) -> bool: return float(q.lost) >= 15.0)
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.lost) > float(b.lost))
 	var lost := 0.0
@@ -104,7 +143,7 @@ static func _num(v: float) -> String:
 static func _judge_climb(s: Array, c: Dictionary, day: float, items: Array) -> void:
 	var t: float = c.t
 	if float(c.gain) < 40.0:
-		items.append({"kind": "suche", "lost": c.dur, "t": t, "title": "Gekreist ohne Gewinn (%s)" % _dur(c.dur),
+		items.append({"kind": "suche", "lost": float(c.dur) - (maxf(float(c.gain), 0.0) / day if day > 0.0 else 0.0), "t": t, "title": "Gekreist fast ohne Gewinn (%d m in %s)" % [roundi(c.gain), _dur(c.dur)],
 			"tip": "Nach einem Kreis ohne Steigen weiterfliegen. Ein Bart, der nach 30 Sekunden nicht trägt, wird selten noch gut."})
 		return
 	# Einstieg: Zeit, bis 70 % des besten Steigens erreicht sind
@@ -151,20 +190,26 @@ static func _judge_climb(s: Array, c: Dictionary, day: float, items: Array) -> v
 
 
 ## Vorfluggeschwindigkeit gegen MacCready mit dem Steigen des nächsten Barts
-static func _judge_cruise(s: Array, phase: PackedByteArray, climbs: Array, day: float, polar: Polar, items: Array) -> Dictionary:
+static func _judge_cruise(s: Array, phase: PackedByteArray, climbs: Array, day: float, pl: Array, items: Array) -> Dictionary:
 	var d := 0.0
 	var t := 0.0
 	var ci := 0
 	var acc := {"slow": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "fast": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}    # Verlust, Zeit, Summe v, Summe Soll, teuerste Stelle, gleitender Verlust, größter
 	var v_avg := float(s[0][3]) if not s.is_empty() else 0.0
 	var w_avg := 0.0
+	var pi := 0
+	var burn := 0.0            ## im Vorflug verlorene Energiehöhe
 	for i in range(1, s.size()):
 		var dt := clampf(float(s[i][0]) - float(s[i - 1][0]), 0.0, 3.0)
 		v_avg = lerpf(v_avg, s[i][3], clampf(dt / 4.0, 0.0, 1.0))
 		if phase[i] != 1:
 			continue
 		var gs := Vector2(s[i][2].x, s[i][2].z).length()
+		while pi + 1 < pl.size() and float(s[i][0]) >= float(pl[pi + 1][0]):
+			pi += 1
+		var polar: Polar = pl[pi][1]
 		d += gs * dt
+		burn -= float(s[i][4]) * dt
 		t += dt
 		while ci < climbs.size() and int(climbs[ci].i1) < i:
 			ci += 1
@@ -204,11 +249,11 @@ static func _judge_cruise(s: Array, phase: PackedByteArray, climbs: Array, day: 
 		items.append({"kind": "fahrt", "lost": a[0], "t": maxf(float(a[4]) - 30.0, 0.0),
 			"title": "Vorflug zu %s: im Schnitt %d statt %d km/h" % ["langsam" if k == "slow" else "schnell", roundi(a[2] / a[1] * 3.6), roundi(a[3] / a[1] * 3.6)],
 			"tip": ("Auf %s des Vorflugs. " % _dur(a[1])) + ("Im Sinken andrücken, der Sollfahrtgeber zeigt es an. Den MacCready-Wert auf das zuletzt erreichte Steigen stellen." if k == "slow" else "Zu schnelles Gleiten kostet Höhe, die erst wieder erkurbelt werden muss. MacCready niedriger stellen und im Steigen Fahrt herausnehmen.")})
-	return {"d": d, "t": t}
+	return {"d": d, "t": t, "sink": maxf(burn / maxf(t, 1.0), 0.0)}
 
 
 ## Umwege: geflogener Vorflug gegen den geraden Weg zwischen den Bärten (Abweichung über 8 %)
-static func _judge_path(s: Array, phase: PackedByteArray, climbs: Array, cruise: Dictionary, items: Array, _line: PackedVector2Array) -> void:
+static func _judge_path(s: Array, phase: PackedByteArray, climbs: Array, cruise: Dictionary, day: float, items: Array) -> void:
 	var v := float(cruise.d) / maxf(float(cruise.t), 1.0)
 	if v < 5.0:
 		return
@@ -227,7 +272,8 @@ static func _judge_path(s: Array, phase: PackedByteArray, climbs: Array, cruise:
 		var gap := a.distance_to(b)
 		# Wendepunkt dazwischen: der Weg über den fernsten Punkt ist kein Umweg
 		var fair := maxf(gap, 2.0 * far - gap) if far > gap * 1.15 else gap
-		var lost := (way - fair * 1.08) / v
+		# Flugzeit und die Zeit, die dabei verlorene Höhe wieder zu erkurbeln
+		var lost := (way - fair * 1.08) / v * (1.0 + (float(cruise.sink) / day if day > 0.3 else 0.0))
 		if way > 4000.0 and lost > 30.0:
 			items.append({"kind": "umweg", "lost": lost, "t": s[from][0], "title": "Umweg: %s km geflogen, %s km Luftlinie" % [_num(way / 1000.0), _num(fair / 1000.0)],
 				"tip": "Bis zu 15 Grad Abweichung zu einer guten Wolke kosten fast nichts, 30 Grad schon ein Siebtel der Zeit. Weiter vorausschauen und die übernächste Wolke mitplanen."})

@@ -107,6 +107,12 @@ func finish(total: float, track: FlightTrack) -> bool:
 		return false
 	var end := _from + t
 	t = -1.0
+	if body and is_instance_valid(body):
+		body.visible = false
 	if Records.frozen and dir == "user://geister":      # Prüfläufe fassen die echten Geister nicht an
 		return false
-	return save_run(key, total, splits, track.cut(_from, end, 0.25 if end - _from < 1800.0 else 0.5))
+	var saved := save_run(key, total, splits, track.cut(_from, end, 0.25 if end - _from < 1800.0 else 0.5))
+	if saved and Settings.get_opt("ghost", true):
+		drop()                    # beim nächsten Durchgang fliegt schon dieser Lauf
+		best = load_run(key)
+	return saved

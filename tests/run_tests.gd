@@ -3366,4 +3366,28 @@ func test_flight_review() -> void:
 	check(kinds.call(none).has("suche"), "Kreisen ohne Gewinn erkannt")
 	var way := FlightReview.analyse(make.call([["kreis", 300, 2.0, 25.0], ["gerade", 200, 50.0, v_opt], ["gerade", 200, -50.0, v_opt], ["gerade", 200, 50.0, v_opt], ["kreis", 300, 2.0, 25.0]]), polar)
 	check(kinds.call(way).has("umweg"), "Umweg erkannt %s" % str(kinds.call(way)))
+	# Hochziehen in den Bart ist kein Steigen, der Landeanflug kein Vorflug
+	var zoom: Array = make.call([["gerade", 240, 0.0, v_opt], ["kreis", 300, 2.0, 25.0], ["gerade", 400, 0.0, v_opt], ["kreis", 300, 2.0, 25.0], ["gerade", 400, 0.0, v_opt]])
+	for start: int in [240, 940]:
+		var gain := (v_opt * v_opt - 25.0 * 25.0) / 19.62
+		for k in range(start, zoom.size()):
+			zoom[k][1].y += gain * clampf(float(k - start + 1) / 8.0, 0.0, 1.0)
+	var zr := FlightReview.analyse(zoom, polar)
+	check((zr.items as Array).is_empty(), "Hochziehen beim Einkreisen: kein Verlust %s" % str(kinds.call(zr)))
+	var land: Array = make.call([["gerade", 240, 0.0, v_opt], ["kreis", 300, 2.0, 25.0], ["gerade", 400, 0.0, v_opt], ["kreis", 300, 2.0, 25.0], ["gerade", 200, 0.0, v_opt], ["gerade", 150, 180.0, 27.0]])
+	for k in range(land.size() - 90, land.size()):
+		land[k][4] = -3.5
+		land[k].append(0.6)
+	for k in range(land.size() - 5, land.size()):
+		land[k][5] = 2
+	var lr := FlightReview.analyse(land, polar)
+	check((lr.items as Array).is_empty(), "Landeanflug mit Klappen: kein Verlust %s" % str(kinds.call(lr)))
+	var gp := GliderParams.racer_15m()
+	gp.set_ballast(150.0)
+	var wet_v := Polar.new(gp).speed_to_fly(2.0).x
+	var trk := FlightTrack.new()
+	trk.masses = [[0.0, gp.mass], [2000.0, gp.empty_mass]]
+	var was := gp.mass
+	var pls := FlightReview.polars_of(trk, gp)
+	check(gp.mass == was and pls.size() == 2 and wet_v > (pls[1][1] as Polar).speed_to_fly(2.0).x + 1.0, "Polare je geflogener Masse")
 	check((FlightReview.analyse([], polar).items as Array).is_empty(), "leerer Flug stürzt nicht ab")
